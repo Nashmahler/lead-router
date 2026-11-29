@@ -209,6 +209,14 @@ def test_upsert_is_a_patch_to_the_external_id_url_with_bearer_token():
     assert kw["json"] == {"LastName": "Requester evt_2001"}
 
 
+def test_update_200_is_also_an_update():
+    client, _ = make({
+        ("PATCH", lead_path("evt_1")): FakeResponse(200),
+        ("GET", lead_path("evt_1")): FakeResponse(200, {"Id": "00Q9"}),
+    })
+    assert client.upsert_lead("evt_1", {}) == ("updated", "00Q9")
+
+
 def test_update_204_looks_up_the_id():
     client, session = make({
         ("PATCH", lead_path("evt_1")): FakeResponse(204),

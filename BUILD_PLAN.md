@@ -19,8 +19,8 @@
 - [x] Tests: scoring math, routing rules, round-robin fairness, idempotency, missing enrichment
 
 ## Session 2 (~1.5h): Salesforce
-- [ ] Create or update a Lead in the Salesforce Developer Edition org via the REST API, with the owner from routing and the score in a custom field (built and tested against a fake; not yet run against a real org)
-- [ ] Idempotent: use an external ID (the event id) so a re-run updates instead of duplicating (built and tested against a fake; confirm with a live run)
+- [x] Create or update a Lead in the Salesforce Developer Edition org via the REST API, with the owner from routing and the score in a custom field (confirmed live: 6 leads created)
+- [x] Idempotent: use an external ID (the event id) so a re-run updates instead of duplicating (confirmed live: re-sync after resetting local marks gave 6 updated, 0 created, still 6 leads)
 - [x] Without Salesforce credentials, print what would be written (dry run), so tests never touch Salesforce
 - [x] Tests: dry-run payloads, upsert by external ID, a Salesforce error is logged and alerted (alerts go to stderr until Slack in Session 3)
 

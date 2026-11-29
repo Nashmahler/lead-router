@@ -141,7 +141,7 @@ class SalesforceClient:
         response = self._api("PATCH", path, json=payload)
         if response.status_code == 201:
             return "created", response.json()["id"]
-        if response.status_code == 204:  # updated: no body, so look the id up
+        if response.status_code in (200, 204):  # updated (a live org answered 200): look the id up
             lookup = self._api("GET", path, params={"fields": "Id"})
             if lookup.status_code != 200:
                 raise SalesforceError(f"id lookup after update failed: {self._error_text(lookup)}")
