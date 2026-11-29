@@ -74,3 +74,69 @@ def test_no_personal_data_in_any_payload(conn):
     text = json.dumps(payloads(conn))
     assert "@" not in text and "requester1" not in text
     assert not any(k in {"Email", "Phone", "FirstName"} for p in payloads(conn).values() for k in p)
+
+
+# --- dry run ---
+from lead_router.salesforce import credentials_from_env, load_env_file, sync, upsert_path  # noqa: E402
+
+
+def test_dry_run_prints_every_payload_and_sends_nothing(conn):
+    lines = []
+    result = sync(conn, client=None, out=lines.append)  # network is blocked, so any send would raise
+    assert result["mode"] == "dry_run" and result["payloads"] == 6
+    text = "\n".join(lines)
+    assert "DRY RUN  PATCH sobjects/Lead/Event_Id__c/evt_2001" in text
+    assert '"LastName": "Requester evt_2007"' in text
+
+
+def test_dry_run_leaves_leads_unsynced_and_logs_one_row(conn):
+    sync(conn, out=lambda s: None)
+    sync(conn, out=lambda s: None)
+    assert conn.execute("SELECT COUNT(*) FROM leads WHERE salesforce_id IS NOT NULL").fetchone()[0] == 0
+    rows = conn.execute("SELECT status, detail FROM runs_log WHERE step='salesforce_sync'").fetchall()
+    assert [tuple(r) for r in rows] == [("ok", "dry run: 6 payloads printed, nothing sent")] * 2
+
+
+def test_upsert_path_puts_external_id_in_the_url():
+    assert upsert_path("evt_2001") == "sobjects/Lead/Event_Id__c/evt_2001"
+
+
+def test_credentials_must_all_be_present():
+    assert credentials_from_env({}) is None
+    assert credentials_from_env({"SALESFORCE_INSTANCE_URL": "https://x.my.salesforce.com",
+                                 "SALESFORCE_CLIENT_ID": "id"}) is None
+    full = {"SALESFORCE_INSTANCE_URL": "https://x.my.salesforce.com",
+            "SALESFORCE_CLIENT_ID": "id", "SALESFORCE_CLIENT_SECRET": "s"}
+    assert credentials_from_env(full) == full
+    assert credentials_from_env({**full, "SALESFORCE_CLIENT_ID": "  "}) is None
+
+
+def test_env_file_fills_gaps_but_never_overrides(tmp_path, monkeypatch):
+    env = tmp_path / ".env"
+    env.write_text("# comment\nSALESFORCE_CLIENT_ID='from-file'\nSALESFORCE_CLIENT_SECRET=\nOTHER=1\n")
+    monkeypatch.setenv("SALESFORCE_INSTANCE_URL", "https://real.example")
+    monkeypatch.setenv("SALESFORCE_CLIENT_ID", "from-real-env")
+    load_env_file(env)
+    import os
+    assert os.environ["SALESFORCE_CLIENT_ID"] == "from-real-env"
+    assert "SALESFORCE_CLIENT_SECRET" not in os.environ  # empty values are ignored
+    monkeypatch.delenv("OTHER", raising=False)
+
+
+def test_missing_env_file_is_fine(tmp_path):
+    load_env_file(tmp_path / "nope.env")
+
+
+def test_cli_without_credentials_is_a_dry_run(tmp_path, capsys, monkeypatch):
+    from lead_router import salesforce
+    from lead_router.db import connect
+    db = tmp_path / "t.db"
+    c = connect(db)
+    load_accounts(c)
+    run(c, DATA / "sample_events", clock=CLOCK)
+    c.close()
+    monkeypatch.setattr(salesforce, "load_env_file", lambda *a, **k: None)  # don't read a real .env
+    salesforce.main(["--db", str(db)])
+    captured = capsys.readouterr()
+    assert "Dry run (Salesforce credentials not set)" in captured.err
+    assert captured.out.count("DRY RUN  PATCH") == 6

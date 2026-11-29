@@ -2,7 +2,15 @@
 
 Nothing here decides a score or an owner: it only copies what SQLite already holds.
 """
+import argparse
 import json
+import os
+import sys
+from datetime import datetime, timezone
+
+from .config import ROOT
+
+REQUIRED_ENV = ("SALESFORCE_INSTANCE_URL", "SALESFORCE_CLIENT_ID", "SALESFORCE_CLIENT_SECRET")
 
 # Reps are fictional, so they are not Salesforce users. OwnerId stays with the Run As user,
 # and the routing result is recorded in Routed_Team__c / Routed_Rep__c.
@@ -47,3 +55,79 @@ def unsynced_leads(conn):
         account = conn.execute("SELECT * FROM accounts WHERE domain = ?", (lead["domain"],)).fetchone()
         out.append((lead, account))
     return out
+
+
+def load_env_file(path=None):
+    """Read KEY=VALUE lines from .env into os.environ. Real environment variables win. Values are never printed."""
+    path = path or ROOT / ".env"
+    try:
+        lines = path.read_text(encoding="utf-8").splitlines()
+    except OSError:
+        return
+    for line in lines:
+        line = line.strip()
+        if not line or line.startswith("#") or "=" not in line:
+            continue
+        key, value = line.split("=", 1)
+        value = value.strip().strip("'\"")
+        if value:
+            os.environ.setdefault(key.strip(), value)
+
+
+def credentials_from_env(env=None):
+    """Returns the three Salesforce settings, or None if any is missing (which means: dry run)."""
+    env = os.environ if env is None else env
+    values = {name: (env.get(name) or "").strip() for name in REQUIRED_ENV}
+    return values if all(values.values()) else None
+
+
+def upsert_path(event_id):
+    return f"sobjects/Lead/{EXTERNAL_ID_FIELD}/{event_id}"
+
+
+def _utc_now():
+    return datetime.now(timezone.utc).isoformat(timespec="seconds")
+
+
+def _log(conn, step, status, detail, clock=_utc_now):
+    conn.execute(
+        "INSERT INTO runs_log (ran_at, step, status, detail) VALUES (?, ?, ?, ?)",
+        (clock(), step, status, detail),
+    )
+
+
+def sync(conn, client=None, out=print, clock=_utc_now):
+    """Push unsynced leads. With no client this is a dry run: print each payload, send nothing."""
+    leads = unsynced_leads(conn)
+    if client is None:
+        for lead, account in leads:
+            out(f"DRY RUN  PATCH {upsert_path(lead['event_id'])}")
+            out(json.dumps(build_payload(lead, account), indent=2, ensure_ascii=False))
+        with conn:
+            _log(conn, "salesforce_sync", "ok", f"dry run: {len(leads)} payloads printed, nothing sent", clock)
+        return {"mode": "dry_run", "payloads": len(leads), "created": 0, "updated": 0, "failed": 0}
+    raise NotImplementedError("live sync is added in the next step")
+
+
+def main(argv=None):
+    parser = argparse.ArgumentParser(description="Push scored and routed leads to Salesforce (upsert by external ID).")
+    parser.add_argument("--db", default=None)
+    parser.add_argument("--dry-run", action="store_true", help="print payloads and send nothing, even if credentials are set")
+    args = parser.parse_args(argv)
+
+    from .db import DEFAULT_DB, connect
+
+    load_env_file()
+    creds = credentials_from_env()
+    conn = connect(args.db or DEFAULT_DB)
+    if args.dry_run or creds is None:
+        reason = "--dry-run given" if args.dry_run else "Salesforce credentials not set"
+        print(f"Dry run ({reason}): nothing will be sent.", file=sys.stderr)
+        result = sync(conn)
+    else:
+        raise NotImplementedError("live sync is added in the next step")
+    print(f"mode={result['mode']} payloads={result['payloads']}", file=sys.stderr)
+
+
+if __name__ == "__main__":
+    main()
