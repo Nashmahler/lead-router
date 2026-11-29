@@ -140,3 +140,220 @@ def test_cli_without_credentials_is_a_dry_run(tmp_path, capsys, monkeypatch):
     captured = capsys.readouterr()
     assert "Dry run (Salesforce credentials not set)" in captured.err
     assert captured.out.count("DRY RUN  PATCH") == 6
+
+
+# --- the live client, with a fake HTTP session (never the real network) ---
+from lead_router.salesforce import (  # noqa: E402
+    SalesforceClient, SalesforceError, custom_field_names, run_check)
+
+INSTANCE = "https://example-dev-ed.my.salesforce.com"
+SECRET = "super-secret-value"
+
+
+class FakeResponse:
+    def __init__(self, status, body=None):
+        self.status_code, self._body = status, body
+
+    def json(self):
+        if self._body is None:
+            raise ValueError("no body")
+        return self._body
+
+
+class FakeSession:
+    """Plays back scripted responses. `rules` maps (method, url suffix) -> response or list of responses."""
+
+    def __init__(self, rules):
+        self.rules, self.calls = rules, []
+
+    def request(self, method, url, **kwargs):
+        self.calls.append((method, url, kwargs))
+        for (m, suffix), resp in self.rules.items():
+            if m == method and url.endswith(suffix):
+                if isinstance(resp, list):
+                    return resp.pop(0) if len(resp) > 1 else resp[0]
+                return resp
+        raise AssertionError(f"unexpected call: {method} {url}")
+
+
+TOKEN_OK = {("POST", "/services/oauth2/token"): FakeResponse(200, {"access_token": "tok-123"})}
+
+
+def make(rules):
+    session = FakeSession({**TOKEN_OK, **rules})
+    return SalesforceClient(INSTANCE, "client-id", SECRET, api_version="v66.0", session=session), session
+
+
+def lead_path(event_id):
+    return f"/services/data/v66.0/sobjects/Lead/Event_Id__c/{event_id}"
+
+
+def test_token_uses_client_credentials_with_basic_auth_and_is_cached():
+    client, session = make({("PATCH", lead_path("evt_1")): FakeResponse(201, {"id": "00Q1", "success": True})})
+    client.upsert_lead("evt_1", {"LastName": "x"})
+    client.upsert_lead("evt_1", {"LastName": "x"})
+    token_calls = [c for c in session.calls if c[1].endswith("/oauth2/token")]
+    assert len(token_calls) == 1  # cached
+    method, url, kw = token_calls[0]
+    assert url == f"{INSTANCE}/services/oauth2/token"
+    assert kw["data"] == {"grant_type": "client_credentials"} and kw["auth"] == ("client-id", SECRET)
+    assert SECRET not in url  # secret is never in a URL
+
+
+def test_upsert_is_a_patch_to_the_external_id_url_with_bearer_token():
+    client, session = make({("PATCH", lead_path("evt_2001")): FakeResponse(201, {"id": "00Q1", "success": True})})
+    assert client.upsert_lead("evt_2001", {"LastName": "Requester evt_2001"}) == ("created", "00Q1")
+    method, url, kw = session.calls[-1]
+    assert (method, url) == ("PATCH", INSTANCE + lead_path("evt_2001"))
+    assert kw["headers"]["Authorization"] == "Bearer tok-123"
+    assert kw["json"] == {"LastName": "Requester evt_2001"}
+
+
+def test_update_204_looks_up_the_id():
+    client, session = make({
+        ("PATCH", lead_path("evt_1")): FakeResponse(204),
+        ("GET", lead_path("evt_1")): FakeResponse(200, {"Id": "00Q9"}),
+    })
+    assert client.upsert_lead("evt_1", {}) == ("updated", "00Q9")
+    assert session.calls[-1][2]["params"] == {"fields": "Id"}
+
+
+def test_external_id_is_url_encoded():
+    client, session = make({("PATCH", lead_path("a%2Fb")): FakeResponse(201, {"id": "1"})})
+    client.upsert_lead("a/b", {})
+    assert session.calls[-1][1].endswith("/Event_Id__c/a%2Fb")
+
+
+def test_expired_token_is_refreshed_once():
+    client, session = make({
+        ("PATCH", lead_path("evt_1")): [FakeResponse(401, [{"errorCode": "INVALID_SESSION_ID", "message": "x"}]),
+                                         FakeResponse(201, {"id": "00Q1"})],
+    })
+    assert client.upsert_lead("evt_1", {}) == ("created", "00Q1")
+    assert len([c for c in session.calls if c[1].endswith("/oauth2/token")]) == 2
+
+
+def test_error_response_raises_with_salesforce_error_code_but_no_payload_or_secret():
+    client, _ = make({("PATCH", lead_path("evt_1")): FakeResponse(
+        400, [{"errorCode": "REQUIRED_FIELD_MISSING", "message": "Required fields are missing: [Company]"}])})
+    with pytest.raises(SalesforceError) as err:
+        client.upsert_lead("evt_1", {"Description": "private text"})
+    text = str(err.value)
+    assert "REQUIRED_FIELD_MISSING" in text and "400" in text
+    assert "private text" not in text and SECRET not in text and "tok-123" not in text
+
+
+def test_token_failure_message_has_salesforce_reason_but_no_secret():
+    session = FakeSession({("POST", "/services/oauth2/token"): FakeResponse(
+        400, {"error": "unsupported_grant_type", "error_description": "grant type not supported"})})
+    client = SalesforceClient(INSTANCE, "client-id", SECRET, session=session)
+    with pytest.raises(SalesforceError) as err:
+        client.get_token()
+    assert "unsupported_grant_type" in str(err.value) and SECRET not in str(err.value)
+
+
+def test_network_error_becomes_a_safe_salesforce_error():
+    import requests
+
+    class Boom:
+        def request(self, *a, **k):
+            raise requests.ConnectionError(f"could not reach {INSTANCE} with {SECRET}")
+
+    with pytest.raises(SalesforceError) as err:
+        SalesforceClient(INSTANCE, "client-id", SECRET, session=Boom()).get_token()
+    assert str(err.value) == "network error: ConnectionError" and SECRET not in str(err.value)
+
+
+@pytest.mark.parametrize("url", ["http://x.my.salesforce.com", "https://login.salesforce.com",
+                                 "https://test.salesforce.com", "x.my.salesforce.com", ""])
+def test_bad_instance_urls_are_refused(url):
+    with pytest.raises(ValueError):
+        SalesforceClient(url, "id", SECRET)
+
+
+# --- live sync ---
+def test_live_sync_upserts_every_lead_and_saves_ids(conn):
+    rules = {("PATCH", lead_path(e)): FakeResponse(201, {"id": f"00Q-{e}"})
+             for e in ["evt_2001", "evt_2002", "evt_2003", "evt_2004", "evt_2007", "evt_2008"]}
+    client, session = make(rules)
+    result = sync(conn, client, out=lambda s: None)
+    assert (result["created"], result["updated"], result["failed"]) == (6, 0, 0)
+    ids = dict(conn.execute("SELECT event_id, salesforce_id FROM leads").fetchall())
+    assert ids["evt_2007"] == "00Q-evt_2007" and None not in ids.values()
+    assert all(c[0] == "PATCH" for c in session.calls if "/sobjects/" in c[1])  # upserts only, never a POST create
+
+
+def test_second_live_run_sends_nothing(conn):
+    rules = {("PATCH", lead_path(e)): FakeResponse(201, {"id": f"00Q-{e}"})
+             for e in ["evt_2001", "evt_2002", "evt_2003", "evt_2004", "evt_2007", "evt_2008"]}
+    client, session = make(rules)
+    sync(conn, client, out=lambda s: None)
+    calls_after_first = len(session.calls)
+    result = sync(conn, client, out=lambda s: None)
+    assert result["payloads"] == 0 and len(session.calls) == calls_after_first
+
+
+def test_lost_database_rerun_hits_the_same_urls_so_salesforce_cannot_duplicate(conn):
+    rules = {("PATCH", lead_path(e)): FakeResponse(201, {"id": f"00Q-{e}"})
+             for e in ["evt_2001", "evt_2002", "evt_2003", "evt_2004", "evt_2007", "evt_2008"]}
+    client, session = make(rules)
+    sync(conn, client, out=lambda s: None)
+    first_urls = [c[1] for c in session.calls if c[0] == "PATCH"]
+    conn.execute("UPDATE leads SET salesforce_id = NULL")  # pretend the local record of ids was lost
+    for key in list(rules):  # Salesforce now says "updated" (204) for every existing lead
+        session.rules[key] = FakeResponse(204)
+        session.rules[("GET", key[1])] = FakeResponse(200, {"Id": "00Q-same"})
+    result = sync(conn, client, out=lambda s: None)
+    assert result["updated"] == 6 and result["created"] == 0
+    assert [c[1] for c in session.calls if c[0] == "PATCH"][6:] == first_urls  # same external-ID URLs
+
+
+# --- --check ---
+def describe_body(missing=(), ext_ok=True):
+    names = [n for n in custom_field_names() if n not in missing]
+    return {"fields": [{"name": n, "externalId": ext_ok, "unique": ext_ok} for n in names]}
+
+
+def check_rules(describe, versions=("65.0", "66.0")):
+    return {
+        ("GET", "/services/data/"): FakeResponse(200, [{"version": v} for v in versions]),
+        ("GET", "/services/data/v66.0/sobjects/Lead/describe"): FakeResponse(200, describe),
+    }
+
+
+def run_check_with(rules):
+    lines = []
+    session = FakeSession({**TOKEN_OK, **rules})
+    code = run_check({"SALESFORCE_INSTANCE_URL": INSTANCE, "SALESFORCE_CLIENT_ID": "client-id",
+                      "SALESFORCE_CLIENT_SECRET": SECRET}, session=session, out=lines.append)
+    return code, "\n".join(lines)
+
+
+def test_check_passes_when_everything_is_set_up():
+    code, text = run_check_with(check_rules(describe_body()))
+    assert code == 0 and "FAIL" not in text
+    assert SECRET not in text and "tok-123" not in text
+
+
+def test_check_names_the_missing_fields():
+    code, text = run_check_with(check_rules(describe_body(missing=["Routed_Rep__c", "Needs_Review__c"])))
+    assert code == 1 and "Needs_Review__c, Routed_Rep__c" in text
+
+
+def test_check_flags_external_id_not_unique():
+    code, text = run_check_with(check_rules(describe_body(ext_ok=False)))
+    assert code == 1 and "External ID and Unique" in text
+
+
+def test_check_flags_unavailable_api_version():
+    code, text = run_check_with(check_rules(describe_body(), versions=("62.0", "63.0")))
+    assert code == 1 and "SALESFORCE_API_VERSION=v63.0" in text
+
+
+def test_check_reports_token_failure_without_secret():
+    session = FakeSession({("POST", "/services/oauth2/token"): FakeResponse(
+        400, {"error": "invalid_client", "error_description": "invalid client credentials"})})
+    lines = []
+    code = run_check({"SALESFORCE_INSTANCE_URL": INSTANCE, "SALESFORCE_CLIENT_ID": "client-id",
+                      "SALESFORCE_CLIENT_SECRET": SECRET}, session=session, out=lines.append)
+    assert code == 1 and "invalid_client" in lines[0] and SECRET not in lines[0]
