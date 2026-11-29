@@ -357,3 +357,146 @@ def test_check_reports_token_failure_without_secret():
     code = run_check({"SALESFORCE_INSTANCE_URL": INSTANCE, "SALESFORCE_CLIENT_ID": "client-id",
                       "SALESFORCE_CLIENT_SECRET": SECRET}, session=session, out=lines.append)
     assert code == 1 and "invalid_client" in lines[0] and SECRET not in lines[0]
+
+
+# --- failures: logged once, alerted once, never stop the batch ---
+from lead_router import alerts  # noqa: E402
+
+ALL = ["evt_2001", "evt_2002", "evt_2003", "evt_2004", "evt_2007", "evt_2008"]
+
+
+def ok_rules():
+    return {("PATCH", lead_path(e)): FakeResponse(201, {"id": f"00Q-{e}"}) for e in ALL}
+
+
+class Alerts:
+    def __init__(self, deliver=True):
+        self.messages, self.deliver = [], deliver
+
+    def __call__(self, message):
+        self.messages.append(message)
+        return self.deliver
+
+
+BAD = FakeResponse(400, [{"errorCode": "REQUIRED_FIELD_MISSING", "message": "Required fields are missing: [Company]"}])
+
+
+def failed_rows(conn):
+    return [tuple(r) for r in conn.execute(
+        "SELECT step, detail, alerted FROM runs_log WHERE status='failed' AND step LIKE 'salesforce%' ORDER BY id")]
+
+
+def test_one_bad_lead_is_logged_and_alerted_and_the_rest_still_sync(conn):
+    rules = ok_rules()
+    rules[("PATCH", lead_path("evt_2003"))] = BAD
+    client, _ = make(rules)
+    alert = Alerts()
+    result = sync(conn, client, out=lambda s: None, alert=alert)
+    assert (result["created"], result["failed"]) == (5, 1)
+    assert conn.execute("SELECT salesforce_id FROM leads WHERE event_id='evt_2003'").fetchone()[0] is None
+    assert conn.execute("SELECT COUNT(*) FROM leads WHERE salesforce_id IS NOT NULL").fetchone()[0] == 5
+    [(step, detail, alerted)] = failed_rows(conn)
+    assert step == "salesforce:evt_2003" and "REQUIRED_FIELD_MISSING" in detail and alerted == 1
+    assert len(alert.messages) == 1 and "evt_2003" in alert.messages[0]
+
+
+def test_same_failure_on_a_rerun_is_not_logged_or_alerted_again(conn):
+    rules = ok_rules()
+    rules[("PATCH", lead_path("evt_2003"))] = BAD
+    client, session = make(rules)
+    alert = Alerts()
+    sync(conn, client, out=lambda s: None, alert=alert)
+    sync(conn, client, out=lambda s: None, alert=alert)
+    assert len(failed_rows(conn)) == 1 and len(alert.messages) == 1
+    # but the lead WAS retried on the second run
+    assert len([c for c in session.calls if c[1].endswith(lead_path("evt_2003"))]) == 2
+
+
+def test_failed_lead_syncs_on_a_later_run_once_fixed(conn):
+    rules = ok_rules()
+    rules[("PATCH", lead_path("evt_2003"))] = BAD
+    client, session = make(rules)
+    sync(conn, client, out=lambda s: None, alert=Alerts())
+    session.rules[("PATCH", lead_path("evt_2003"))] = FakeResponse(201, {"id": "00Q-fixed"})
+    result = sync(conn, client, out=lambda s: None, alert=Alerts())
+    assert result["created"] == 1
+    assert conn.execute("SELECT salesforce_id FROM leads WHERE event_id='evt_2003'").fetchone()[0] == "00Q-fixed"
+
+
+def test_token_failure_aborts_with_one_row_and_one_alert_and_sends_no_leads(conn):
+    session = FakeSession({("POST", "/services/oauth2/token"): FakeResponse(
+        400, {"error": "invalid_client", "error_description": "invalid client credentials"})})
+    client = SalesforceClient(INSTANCE, "client-id", SECRET, api_version="v66.0", session=session)
+    alert = Alerts()
+    result = sync(conn, client, out=lambda s: None, alert=alert)
+    assert result["aborted"] and result["failed"] == 6
+    assert len(failed_rows(conn)) == 1 and failed_rows(conn)[0][0] == "salesforce_sync"
+    assert len(alert.messages) == 1 and SECRET not in alert.messages[0]
+    assert all("/sobjects/" not in c[1] for c in session.calls)
+    sync(conn, client, out=lambda s: None, alert=alert)  # re-run: still failing, but silent
+    assert len(failed_rows(conn)) == 1 and len(alert.messages) == 1
+
+
+def test_undelivered_alert_is_retried_not_duplicated(conn):
+    rules = ok_rules()
+    rules[("PATCH", lead_path("evt_2003"))] = BAD
+    client, _ = make(rules)
+    down = Alerts(deliver=False)
+    sync(conn, client, out=lambda s: None, alert=down)
+    assert failed_rows(conn)[0][2] == 0  # not marked alerted: nobody saw it
+    up = Alerts(deliver=True)
+    sync(conn, client, out=lambda s: None, alert=up)
+    assert len(failed_rows(conn)) == 1 and failed_rows(conn)[0][2] == 1 and len(up.messages) == 1
+
+
+def test_unexpected_exception_logs_type_only_not_text_or_payload(conn):
+    class Weird(FakeSession):
+        def request(self, method, url, **kw):
+            if method == "PATCH":
+                raise KeyError(f"leaked {SECRET} and {kw['json']['Description']}")
+            return super().request(method, url, **kw)
+
+    session = Weird(dict(TOKEN_OK))
+    client = SalesforceClient(INSTANCE, "client-id", SECRET, api_version="v66.0", session=session)
+    alert = Alerts()
+    sync(conn, client, out=lambda s: None, alert=alert)
+    details = " ".join(r[1] for r in failed_rows(conn))
+    assert "unexpected error: KeyError" in details
+    assert SECRET not in details and "Looking to automate" not in details
+    assert all(SECRET not in m for m in alert.messages)
+
+
+def test_summary_row_counts_failures(conn):
+    rules = ok_rules()
+    rules[("PATCH", lead_path("evt_2003"))] = BAD
+    client, _ = make(rules)
+    sync(conn, client, out=lambda s: None, alert=Alerts())
+    detail = conn.execute("SELECT detail FROM runs_log WHERE step='salesforce_sync'").fetchone()[0]
+    assert detail == "live: created=5 updated=0 failed=1"
+
+
+def test_alert_goes_to_stderr_with_a_prefix(capsys):
+    assert alerts.send_alert("something broke") is True
+    assert capsys.readouterr().err == "ALERT: something broke\n"
+
+
+def test_cli_live_run_exits_nonzero_on_failure_and_alerts_on_stderr(tmp_path, capsys, monkeypatch):
+    from lead_router import salesforce
+    from lead_router.db import connect
+    db = tmp_path / "t.db"
+    c = connect(db)
+    load_accounts(c)
+    run(c, DATA / "sample_events", clock=CLOCK)
+    c.close()
+    rules = ok_rules()
+    rules[("PATCH", lead_path("evt_2003"))] = BAD
+    fake_client, _ = make(rules)
+    monkeypatch.setattr(salesforce, "load_env_file", lambda *a, **k: None)
+    monkeypatch.setattr(salesforce, "make_client", lambda creds, session=None: fake_client)
+    monkeypatch.setenv("SALESFORCE_INSTANCE_URL", INSTANCE)
+    monkeypatch.setenv("SALESFORCE_CLIENT_ID", "client-id")
+    monkeypatch.setenv("SALESFORCE_CLIENT_SECRET", SECRET)
+    assert salesforce.main(["--db", str(db)]) == 1
+    err = capsys.readouterr().err
+    assert "ALERT: Salesforce sync failed (salesforce:evt_2003)" in err and SECRET not in err
+    assert "created=5" in err and "failed=1" in err

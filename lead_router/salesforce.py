@@ -11,6 +11,7 @@ from urllib.parse import quote, urlparse
 
 import requests
 
+from .alerts import send_alert
 from .config import ROOT
 
 REQUIRED_ENV = ("SALESFORCE_INSTANCE_URL", "SALESFORCE_CLIENT_ID", "SALESFORCE_CLIENT_SECRET")
@@ -226,7 +227,36 @@ def _log(conn, step, status, detail, clock=_utc_now):
     )
 
 
-def sync(conn, client=None, out=print, clock=_utc_now):
+def fail_once(conn, step, detail, alert, clock=_utc_now):
+    """Log a failure and alert, once. A repeat of the same failure is silent once its alert was delivered.
+
+    If an earlier alert could not be delivered (alerted=0), it is tried again instead of adding a second row.
+    """
+    row = conn.execute(
+        "SELECT id, alerted FROM runs_log WHERE step = ? AND status = 'failed' AND detail = ?", (step, detail)
+    ).fetchone()
+    if row and row["alerted"]:
+        return False
+    with conn:
+        if row:
+            row_id = row["id"]
+        else:
+            row_id = conn.execute(
+                "INSERT INTO runs_log (ran_at, step, status, detail) VALUES (?, ?, 'failed', ?)",
+                (clock(), step, detail),
+            ).lastrowid
+    if alert(f"Salesforce sync failed ({step}): {detail}"):
+        with conn:
+            conn.execute("UPDATE runs_log SET alerted = 1 WHERE id = ?", (row_id,))
+    return True
+
+
+def _safe_detail(exc):
+    """SalesforceError messages are already safe. For anything else log only the type, never its text."""
+    return str(exc) if isinstance(exc, SalesforceError) else f"unexpected error: {type(exc).__name__}"
+
+
+def sync(conn, client=None, out=print, clock=_utc_now, alert=send_alert):
     """Push unsynced leads. With no client this is a dry run: print each payload, send nothing."""
     leads = unsynced_leads(conn)
     if client is None:
@@ -236,15 +266,31 @@ def sync(conn, client=None, out=print, clock=_utc_now):
         with conn:
             _log(conn, "salesforce_sync", "ok", f"dry run: {len(leads)} payloads printed, nothing sent", clock)
         return {"mode": "dry_run", "payloads": len(leads), "created": 0, "updated": 0, "failed": 0}
+
     counts = {"mode": "live", "payloads": len(leads), "created": 0, "updated": 0, "failed": 0}
+    try:
+        if leads:
+            client.get_token()
+    except Exception as exc:  # every lead would fail the same way: one failure row, one alert
+        fail_once(conn, "salesforce_sync", _safe_detail(exc), alert, clock)
+        counts.update(failed=len(leads), aborted=True)
+        return counts
+
     for lead, account in leads:
-        outcome, sf_id = client.upsert_lead(lead["event_id"], build_payload(lead, account))
+        try:
+            outcome, sf_id = client.upsert_lead(lead["event_id"], build_payload(lead, account))
+        except Exception as exc:  # one bad lead must not stop the others
+            fail_once(conn, f"salesforce:{lead['event_id']}", _safe_detail(exc), alert, clock)
+            counts["failed"] += 1
+            out(f"FAILED   {lead['event_id']}")
+            continue
         with conn:
             conn.execute("UPDATE leads SET salesforce_id = ? WHERE event_id = ?", (sf_id, lead["event_id"]))
         counts[outcome] += 1
         out(f"{outcome.upper():<8} {lead['event_id']} -> {sf_id}")
     with conn:
-        _log(conn, "salesforce_sync", "ok", f"live: created={counts['created']} updated={counts['updated']} failed=0", clock)
+        _log(conn, "salesforce_sync", "ok",
+             f"live: created={counts['created']} updated={counts['updated']} failed={counts['failed']}", clock)
     return counts
 
 
