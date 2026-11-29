@@ -1,0 +1,3 @@
+{"event": "demo.requested", "id": "evt_2005", "requested_at": "2026-11-30T17:10:00Z",
+ "requester": {"role": "Operations Lead", "email": "requester5@example.com"},
+ "company": {"domain": "not-in-clay-export.example"}, "message": "Can you help with onboarding automation?"}

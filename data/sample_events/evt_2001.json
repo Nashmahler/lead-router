@@ -1,0 +1,3 @@
+{"event": "demo.requested", "id": "evt_2001", "requested_at": "2026-11-30T15:02:00Z",
+ "requester": {"role": "Head of Revenue Operations", "email": "requester1@example.com"},
+ "company": {"domain": "notion.so"}, "message": "Looking to automate lead routing for our sales team."}

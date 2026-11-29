@@ -1,0 +1,3 @@
+{"event": "demo.requested", "id": "evt_2002", "requested_at": "2026-11-30T15:20:00Z",
+ "requester": {"role": "VP Finance", "email": "requester2@example.com"},
+ "company": {"domain": "https://www.Figma.com/"}, "message": "Interested in a demo next week."}

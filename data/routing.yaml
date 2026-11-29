@@ -1,0 +1,17 @@
+# Routing for Juniper Labs (fictional reps). Region from hq_country, segment from employee_count.
+regions:
+  NA: [US, CA]
+  EMEA: [GB, DE, NL, FR, IE, ES, SE, DK]
+segments:
+  - {name: SMB, max_employees: 199}
+  - {name: Mid-Market, max_employees: 1999}
+  - {name: Enterprise, max_employees: 10000000}
+teams:
+  NA-SMB: [Avery Stone, Jordan Lee]
+  NA-Mid-Market: [Riley Park, Casey Nguyen]
+  NA-Enterprise: [Morgan Reyes]
+  EMEA-SMB: [Sam Fischer]
+  EMEA-Mid-Market: [Noor Haddad, Lena Vos]
+  EMEA-Enterprise: [Theo Martin]
+nurture_queue: Nurture
+# Round-robin within a team: the rep with the fewest leads assigned goes next (ties: alphabetical).

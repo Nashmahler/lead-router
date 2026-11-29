@@ -1,0 +1,3 @@
+{"event": "demo.requested", "id": "evt_2004", "requested_at": "2026-11-30T16:40:00Z",
+ "requester": {"role": "Software Engineer", "email": "requester4@example.com"},
+ "company": {"domain": "linear.app"}, "message": "Just curious about the API."}

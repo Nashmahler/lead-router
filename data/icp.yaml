@@ -1,0 +1,13 @@
+# Ideal customer profile for Juniper Labs (fictional): ops software for growing software companies.
+# Points are added in code; the reasons are saved next to the score. Max 100.
+rules:
+  - {field: employee_count, between: [100, 2000], points: 35, reason: "employee count in our sweet spot (100-2,000)"}
+  - {field: employee_count, between: [2001, 100000], points: 20, reason: "large company (2,000+)"}
+  - {field: industry, in: [Software, Internet, Financial Services], points: 25, reason: "target industry"}
+  - {field: hq_country, in: [US, CA, GB, DE, NL, FR, IE], points: 15, reason: "region we sell into"}
+  - {field: total_funding_usd, at_least: 20000000, points: 15, reason: "well funded ($20M+)"}
+  - {field: requester_role, contains_any: [ops, operations, revops, finance, people], points: 10, reason: "requester is in a buying function"}
+bands:
+  hot: 70      # route to a rep now and alert them
+  warm: 45     # route to a rep
+  # below warm: nurture queue, no rep, no AI draft

@@ -1,0 +1,3 @@
+{"event": "demo.requested", "id": "evt_2003", "requested_at": "2026-11-30T16:05:00Z",
+ "requester": {"role": "People Operations Manager", "email": "requester3@example.com"},
+ "company": {"domain": "personio.com"}, "message": "We'd like to see how approvals work."}

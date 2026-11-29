@@ -1,0 +1,3 @@
+{"event": "demo.requested", "id": "evt_2006", "requested_at": "2026-11-30T17:30:00Z",
+ "requester": {"role": "COO", "email": "requester6@example.com"},
+ "company": {}, "message": "Please reach out."}

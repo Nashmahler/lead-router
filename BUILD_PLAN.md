@@ -1,0 +1,39 @@
+# Build plan: Lead Router (~6 hours)
+
+**The problem:** inbound demo requests sit in a queue. Someone looks up each company by hand, guesses whether it's a good fit, picks a rep, and writes a first email. Good leads wait hours; bad leads waste rep time.
+
+**What it does:** when a demo request comes in, it joins the company's enrichment data (exported from Clay), scores the fit against an ideal customer profile, routes it to the right rep in Salesforce, and drafts a first-touch email that the rep approves before anything is sent. Slack gets the alerts, and a report shows speed-to-lead and where leads went.
+
+**The rules:** scores and routing are computed in code; a rep approves anything sent to a prospect; Salesforce writes never duplicate; every run is logged; failures alert once.
+
+## Before Session 1 (Nash, ~20 min)
+- [ ] In a free Clay workspace, import `data/clay_input.csv` (company domains only), add a company enrichment column (employee count, industry, HQ country, total funding), and export the table as `data/clay_export.csv`. Company-level data only: no people.
+
+## Session 1 (~1.5h): data in, scored and routed (no outside services)
+- [ ] Read `data/sample_events/` (fake "demo requested" webhooks) and join each to `data/clay_export.csv` by domain (normalize the domain first)
+- [ ] Score each lead against `data/icp.yaml` in Python, saving the score and the reasons ("+30 employee count in range")
+- [ ] Route with `data/routing.yaml`: by region and segment, round-robin within a team; unknown or low-score leads go to a nurture queue
+- [ ] Save leads, scores and assignments in SQLite (`schema.sql`); running the same event twice changes nothing
+- [ ] A lead whose domain isn't in the Clay export is logged and skipped with a clear error, not guessed
+- [ ] Tests: scoring math, routing rules, round-robin fairness, idempotency, missing enrichment
+
+## Session 2 (~1.5h): Salesforce
+- [ ] Create or update a Lead in the Salesforce Developer Edition org via the REST API, with the owner from routing and the score in a custom field
+- [ ] Idempotent: use an external ID (the event id) so a re-run updates instead of duplicating
+- [ ] Without Salesforce credentials, print what would be written (dry run), so tests never touch Salesforce
+- [ ] Tests: dry-run payloads, upsert by external ID, a Salesforce error is logged and alerted
+
+## Session 3 (~1.5h): the AI draft, with approval, and Slack
+- [ ] One Claude call drafts a short first-touch email from the company facts and the request; saved as `pending` in `approvals`
+- [ ] Approve / reject commands (and GitHub buttons later); only approved drafts can be "sent" (posted to Slack, never real email); a database trigger backs this up
+- [ ] Slack: new hot lead alert to the assigned rep, pending draft, sent draft, failure alerts (once per failure)
+- [ ] Tests: an unapproved draft can never be sent; cut-off reply is a failure; the 2-call cap
+
+## Session 4 (~1.5h): buttons, report, ship it
+- [ ] GitHub Actions buttons: Process leads, Approve, Reject, Pipeline report (database committed by github-actions[bot])
+- [ ] Pipeline report in SQL: leads by score band and rep, speed-to-lead (request to routed, in minutes), nurture rate
+- [ ] Static dashboard page (GitHub Pages), no emails or secrets
+- [ ] README with a diagram, the rules and where each is enforced, known gaps, and what broke
+
+## Known gaps
+- Clay's free plan can't be called from code, so enrichment is a CSV export. On a paid plan, Clay's CRM sync or HTTP API would replace that step.
