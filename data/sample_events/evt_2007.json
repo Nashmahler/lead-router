@@ -1,0 +1,3 @@
+{"event": "demo.requested", "id": "evt_2007", "requested_at": "2026-11-30T18:00:00Z",
+ "requester": {"role": "Business Operations Manager", "email": "requester7@example.com"},
+ "company": {"domain": "retool.com"}, "message": "Our ops team spends hours routing requests by hand."}

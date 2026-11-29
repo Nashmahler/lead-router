@@ -2,10 +2,11 @@
 CREATE TABLE IF NOT EXISTS accounts (
   domain            TEXT PRIMARY KEY,          -- normalized: lowercase, no scheme, no www
   company_name      TEXT NOT NULL,
+  website           TEXT,                      -- as returned by Clay; may not match domain
   employee_count    INTEGER,
   industry          TEXT,
-  hq_country        TEXT,
-  total_funding_usd INTEGER,
+  country           TEXT,
+  needs_review      TEXT,                      -- set by code, e.g. "Clay website figma.bot doesn't match figma.com"
   source            TEXT NOT NULL DEFAULT 'clay_export'
 );
 

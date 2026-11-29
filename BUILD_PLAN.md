@@ -7,7 +7,7 @@
 **The rules:** scores and routing are computed in code; a rep approves anything sent to a prospect; Salesforce writes never duplicate; every run is logged; failures alert once.
 
 ## Before Session 1 (Nash, ~20 min)
-- [ ] In a free Clay workspace, import `data/clay_input.csv` (company domains only), add a company enrichment column (employee count, industry, HQ country, total funding), and export the table as `data/clay_export.csv`. Company-level data only: no people.
+- [x] In a free Clay workspace, imported `data/clay_input.csv` (15 company domains), ran Clay's "Enrich company" (name, website, employee count, industry, country) and exported `data/clay_export.csv`. Company-level data only: no people. Clay's free enrichment returned no funding data, so the scoring rules were adjusted to the fields it did return.
 
 ## Session 1 (~1.5h): data in, scored and routed (no outside services)
 - [ ] Read `data/sample_events/` (fake "demo requested" webhooks) and join each to `data/clay_export.csv` by domain (normalize the domain first)
@@ -15,6 +15,7 @@
 - [ ] Route with `data/routing.yaml`: by region and segment, round-robin within a team; unknown or low-score leads go to a nurture queue
 - [ ] Save leads, scores and assignments in SQLite (`schema.sql`); running the same event twice changes nothing
 - [ ] A lead whose domain isn't in the Clay export is logged and skipped with a clear error, not guessed
+- [ ] Enrichment check: compare Clay's Website domain with the requested domain and set `needs_review` when they differ (Clay returned figma.bot for figma.com). Flag it, don't block it: some mismatches are real (notion.so now redirects to notion.com), so a person decides
 - [ ] Tests: scoring math, routing rules, round-robin fairness, idempotency, missing enrichment
 
 ## Session 2 (~1.5h): Salesforce

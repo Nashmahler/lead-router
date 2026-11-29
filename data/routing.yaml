@@ -1,4 +1,4 @@
-# Routing for Juniper Labs (fictional reps). Region from hq_country, segment from employee_count.
+# Routing for Juniper Labs (fictional reps). Region from hq_country, segment from "Employee Count".
 regions:
   NA: [US, CA]
   EMEA: [GB, DE, NL, FR, IE, ES, SE, DK]

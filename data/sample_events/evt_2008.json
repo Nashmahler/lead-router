@@ -1,0 +1,3 @@
+{"event": "demo.requested", "id": "evt_2008", "requested_at": "2026-11-30T18:25:00Z",
+ "requester": {"role": "Finance Systems Lead", "email": "requester8@example.com"},
+ "company": {"domain": "brex.com"}, "message": "Evaluating tools for approval workflows."}

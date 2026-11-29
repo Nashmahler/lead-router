@@ -1,13 +1,14 @@
-# Ideal customer profile for Juniper Labs (fictional): ops software for growing software companies.
-# Points are added in code; the reasons are saved next to the score. Max 100.
+# Ideal customer profile for Juniper Labs (fictional): ops software for growing software and fintech companies.
+# Field names and values match the real Clay export (data/clay_export.csv). Clay's free enrichment
+# returned no funding data, so there is no funding rule. Points are added in code, and each
+# matching rule's reason is saved next to the score. Max 85.
 rules:
-  - {field: employee_count, between: [100, 2000], points: 35, reason: "employee count in our sweet spot (100-2,000)"}
-  - {field: employee_count, between: [2001, 100000], points: 20, reason: "large company (2,000+)"}
-  - {field: industry, in: [Software, Internet, Financial Services], points: 25, reason: "target industry"}
-  - {field: hq_country, in: [US, CA, GB, DE, NL, FR, IE], points: 15, reason: "region we sell into"}
-  - {field: total_funding_usd, at_least: 20000000, points: 15, reason: "well funded ($20M+)"}
-  - {field: requester_role, contains_any: [ops, operations, revops, finance, people], points: 10, reason: "requester is in a buying function"}
+  - {field: "Employee Count", between: [100, 2000], points: 35, reason: "employee count in our sweet spot (100-2,000)"}
+  - {field: "Employee Count", between: [2001, 1000000], points: 20, reason: "large company (2,000+)"}
+  - {field: "Industry", in: ["Software Development", "Financial Services", "IT Services and IT Consulting", "Internet"], points: 25, reason: "target industry"}
+  - {field: "Country", in: [US, CA, GB, DE, NL, FR, IE], points: 10, reason: "region we sell into"}
+  - {field: requester_role, contains_any: [ops, operations, revops, finance, people], points: 15, reason: "requester is in a buying function"}
 bands:
-  hot: 70      # route to a rep now and alert them
-  warm: 45     # route to a rep
+  hot: 75      # sweet-spot company + buying role: route to a rep now and alert them
+  warm: 50     # route to a rep
   # below warm: nurture queue, no rep, no AI draft
