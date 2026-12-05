@@ -25,16 +25,17 @@
 - [x] Tests: dry-run payloads, upsert by external ID, a Salesforce error is logged and alerted (alerts go to stderr until Slack in Session 3)
 
 ## Session 3 (~1.5h): the AI draft, with approval, and Slack
-- [ ] One Claude call drafts a short first-touch email from the company facts and the request; saved as `pending` in `approvals`
-- [ ] Approve / reject commands (and GitHub buttons later); only approved drafts can be "sent" (posted to Slack, never real email); a database trigger backs this up
-- [ ] Slack: new hot lead alert to the assigned rep, pending draft, sent draft, failure alerts (once per failure)
-- [ ] Tests: an unapproved draft can never be sent; cut-off reply is a failure; the 2-call cap
+- [x] One Claude call drafts a short first-touch email from the company facts and the request; saved as `pending` in `approvals`
+- [x] Approve / reject commands (and GitHub buttons later); only approved drafts can be "sent" (posted to Slack, never real email); a database trigger backs this up
+- [x] Slack: new hot lead alert to the assigned rep, pending draft, sent draft, failure alerts (once per failure)
+- [x] Tests: an unapproved draft can never be sent; cut-off reply is a failure; the 2-call cap
 
 ## Session 4 (~1.5h): buttons, report, ship it
-- [ ] GitHub Actions buttons: Process leads, Approve, Reject, Pipeline report (database committed by github-actions[bot])
-- [ ] Pipeline report in SQL: leads by score band and rep, speed-to-lead (request to routed, in minutes), nurture rate
-- [ ] Static dashboard page (GitHub Pages), no emails or secrets
-- [ ] README with a diagram, the rules and where each is enforced, known gaps, and what broke
+- [x] GitHub Actions buttons: Process leads, Approve, Reject, Pipeline report (database committed by github-actions[bot])
+- [x] Pipeline report in SQL: leads by score band and rep, speed-to-lead (request to routed, in minutes), nurture rate
+- [x] Static dashboard page (GitHub Pages), no emails or secrets
+- [x] README with a diagram, the rules and where each is enforced, known gaps, and what broke
 
 ## Known gaps
 - Clay's free plan can't be called from code, so enrichment is a CSV export. On a paid plan, Clay's CRM sync or HTTP API would replace that step.
+- More gaps are listed in the README.
