@@ -46,3 +46,35 @@ CREATE TABLE IF NOT EXISTS runs_log (
   detail  TEXT,
   alerted INTEGER NOT NULL DEFAULT 0
 );
+
+-- The approval gate, backed by the database itself (not only by Python):
+-- a draft can only become 'sent' from 'approved', and can't be created already 'sent'.
+CREATE TRIGGER IF NOT EXISTS approvals_only_approved_can_be_sent
+BEFORE UPDATE OF status ON approvals
+WHEN NEW.status = 'sent' AND OLD.status IS NOT 'approved'
+BEGIN
+  SELECT RAISE(ABORT, 'only an approved draft can be sent');
+END;
+
+CREATE TRIGGER IF NOT EXISTS approvals_cannot_start_sent
+BEFORE INSERT ON approvals
+WHEN NEW.status IN ('sent', 'approved')
+BEGIN
+  SELECT RAISE(ABORT, 'a new draft must start as pending');
+END;
+
+-- A rejected draft stays rejected. (A sent draft may only drop back to 'approved',
+-- which code does when Slack delivery fails, so a person can retry the send.)
+CREATE TRIGGER IF NOT EXISTS approvals_rejected_is_final
+BEFORE UPDATE OF status ON approvals
+WHEN OLD.status = 'rejected' AND NEW.status IS NOT 'rejected'
+BEGIN
+  SELECT RAISE(ABORT, 'a rejected draft cannot change status');
+END;
+
+CREATE TRIGGER IF NOT EXISTS approvals_sent_only_back_to_approved
+BEFORE UPDATE OF status ON approvals
+WHEN OLD.status = 'sent' AND NEW.status NOT IN ('sent', 'approved')
+BEGIN
+  SELECT RAISE(ABORT, 'a sent draft cannot change status');
+END;
