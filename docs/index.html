@@ -10,9 +10,79 @@ th{background:#f5f7fa} pre{white-space:pre-wrap;background:#f5f7fa;padding:10px;
 .draft{margin-bottom:16px} .s-pending{color:#a15c00} .s-sent{color:#16794a} .s-rejected{color:#b42318} .s-approved{color:#1f5fbf}
 </style></head><body>
 <h1>Lead Router</h1>
-<p class="sub">Juniper Labs (fictional) inbound demo requests: scored, routed and drafted. Updated 2026-12-05 16:56 UTC.
+<p class="sub">Juniper Labs (fictional) inbound demo requests: scored, routed and drafted. Updated 2026-12-06 16:33 UTC.
 Scores, routing and every number here are computed in code and SQL; Claude only writes the draft emails,
 and nothing is sent until a rep approves it. Sample events are dated Nov 30, 2026, so speed-to-lead counts
 from then to when the Process leads button ran.</p>
-<h2>Leads by score band and rep</h2><table><thead><tr><th>band</th><th>rep_or_queue</th><th>leads</th></tr></thead><tbody><tr><td colspan="3">No rows yet</td></tr></tbody></table><h2>Speed-to-lead (request to routed, minutes)</h2><table><thead><tr><th>band</th><th>leads</th><th>avg_minutes</th><th>fastest_minutes</th><th>slowest_minutes</th></tr></thead><tbody><tr><td colspan="5">No rows yet</td></tr></tbody></table><h2>Nurture rate</h2><table><thead><tr><th>leads</th><th>nurture</th><th>nurture_rate_pct</th></tr></thead><tbody><tr><td>0</td><td></td><td></td></tr></tbody></table><h2>First-touch drafts</h2><table><thead><tr><th>status</th><th>drafts</th></tr></thead><tbody><tr><td colspan="2">No rows yet</td></tr></tbody></table><h2>Leads</h2><table><thead><tr><th>event</th><th>company</th><th>score</th><th>band</th><th>rep or queue</th><th>why (computed in code)</th></tr></thead><tbody><tr><td colspan="6">No rows yet</td></tr></tbody></table><h2>Drafts and approvals</h2><p>No drafts yet.</p><h2>Recent run log</h2><table><thead><tr><th>ran at</th><th>step</th><th>status</th><th>detail</th></tr></thead><tbody><tr><td colspan="4">No rows yet</td></tr></tbody></table>
+<h2>Leads by score band and rep</h2><table><thead><tr><th>band</th><th>rep_or_queue</th><th>leads</th></tr></thead><tbody><tr><td>hot</td><td>Casey Nguyen</td><td>1</td></tr><tr><td>hot</td><td>Riley Park</td><td>1</td></tr><tr><td>warm</td><td>Casey Nguyen</td><td>1</td></tr><tr><td>warm</td><td>Morgan Reyes</td><td>1</td></tr><tr><td>warm</td><td>Theo Martin</td><td>1</td></tr><tr><td>nurture</td><td>Nurture</td><td>1</td></tr></tbody></table><h2>Speed-to-lead (request to routed, minutes)</h2><table><thead><tr><th>band</th><th>leads</th><th>avg_minutes</th><th>fastest_minutes</th><th>slowest_minutes</th></tr></thead><tbody><tr><td>hot</td><td>2</td><td>8540.4</td><td>8527.9</td><td>8552.9</td></tr><tr><td>warm</td><td>3</td><td>8677.2</td><td>8632.9</td><td>8730.9</td></tr><tr><td>nurture</td><td>1</td><td>8712.9</td><td>8712.9</td><td>8712.9</td></tr></tbody></table><h2>Nurture rate</h2><table><thead><tr><th>leads</th><th>nurture</th><th>nurture_rate_pct</th></tr></thead><tbody><tr><td>6</td><td>1</td><td>16.7</td></tr></tbody></table><h2>First-touch drafts</h2><table><thead><tr><th>status</th><th>drafts</th></tr></thead><tbody><tr><td>pending</td><td>5</td></tr></tbody></table><h2>Leads</h2><table><thead><tr><th>event</th><th>company</th><th>score</th><th>band</th><th>rep or queue</th><th>why (computed in code)</th></tr></thead><tbody><tr><td>evt_2007</td><td>Retool</td><td>85</td><td>hot</td><td>Riley Park</td><td>+35 employee count in our sweet spot (100-2,000); +25 target industry; +10 region we sell into; +15 requester is in a buying function</td></tr><tr><td>evt_2008</td><td>Brex</td><td>85</td><td>hot</td><td>Casey Nguyen</td><td>+35 employee count in our sweet spot (100-2,000); +25 target industry; +10 region we sell into; +15 requester is in a buying function</td></tr><tr><td>evt_2001</td><td>Notion</td><td>70</td><td>warm</td><td>Morgan Reyes</td><td>+20 large company (2,000+); +25 target industry; +10 region we sell into; +15 requester is in a buying function</td></tr><tr><td>evt_2003</td><td>Personio</td><td>70</td><td>warm</td><td>Theo Martin</td><td>+20 large company (2,000+); +25 target industry; +10 region we sell into; +15 requester is in a buying function</td></tr><tr><td>evt_2004</td><td>Linear</td><td>70</td><td>warm</td><td>Casey Nguyen</td><td>+35 employee count in our sweet spot (100-2,000); +25 target industry; +10 region we sell into</td></tr><tr><td>evt_2002</td><td>Figma</td><td>45</td><td>nurture</td><td>Nurture</td><td>+20 large company (2,000+); +10 region we sell into; +15 requester is in a buying function</td></tr></tbody></table><h2>Drafts and approvals</h2><div class="draft"><b>#1 Notion</b> · rep Morgan Reyes · <span class="s-pending">pending</span><pre>Subject: Re: Your lead routing demo request
+
+Hi there,
+
+Thanks for reaching out. Automating lead routing for your sales team is exactly what we help with, and I&#x27;d be glad to show you how it works.
+
+Would either of these times work for a quick call?
+
+- [time 1]
+- [time 2]
+
+If neither fits, reply with a time that works better and I&#x27;ll make it happen.
+
+Best,
+Morgan</pre></div><div class="draft"><b>#2 Personio</b> · rep Theo Martin · <span class="s-pending">pending</span><pre>Subject: Re: Your demo request
+
+Hi there,
+
+Thanks for reaching out. I&#x27;d be glad to show you how approvals work in Juniper Labs&#x27; lead-routing software, and how it could fit Personio&#x27;s team.
+
+Would either of these times work for a short demo?
+
+- [time 1]
+- [time 2]
+
+If neither suits you, reply with a time that works better and I&#x27;ll make it happen.
+
+Best,
+Theo</pre></div><div class="draft"><b>#3 Linear</b> · rep Casey Nguyen · <span class="s-pending">pending</span><pre>Subject: Re: Your question about the Juniper Labs API
+
+Hi there,
+
+Thanks for reaching out, and for asking about the API. I&#x27;d be happy to walk you through how it works and answer any questions about how it might fit your setup.
+
+Would either of these times work for a quick call?
+
+[time 1]
+[time 2]
+
+If neither suits, just reply with a time that works for you and I&#x27;ll make it happen.
+
+Best,
+Casey</pre></div><div class="draft"><b>#4 Retool</b> · rep Riley Park · <span class="s-pending">pending</span><pre>Subject: Quick idea for your manual routing work
+
+Hi there,
+
+Thanks for reaching out. Hours spent routing requests by hand is a real drain on an ops team, and it&#x27;s exactly the kind of work Juniper Labs was built to take off your plate.
+
+Would you be open to a 20-minute call to see how it could work for your team? I have two options:
+
+- [time 1]
+- [time 2]
+
+If neither works, reply with a time that suits you and I&#x27;ll make it happen.
+
+Best,
+Riley</pre></div><div class="draft"><b>#5 Brex</b> · rep Casey Nguyen · <span class="s-pending">pending</span><pre>Subject: Re: Your Juniper Labs demo request
+
+Hi there,
+
+Thanks for reaching out. It&#x27;s great to hear you&#x27;re evaluating tools for approval workflows at Brex. I&#x27;d be happy to walk you through how our lead-routing software could fit into that process.
+
+Would either of these times work for a short call?
+
+- [time 1]
+- [time 2]
+
+If neither works, reply with a time that suits you and I&#x27;ll make it happen.
+
+Best,
+Casey</pre></div><h2>Recent run log</h2><table><thead><tr><th>ran at</th><th>step</th><th>status</th><th>detail</th></tr></thead><tbody><tr><td>2026-12-06T16:33:10+00:00</td><td>salesforce_sync</td><td>ok</td><td>live: created=0 updated=6 failed=0</td></tr><tr><td>2026-12-06T16:32:54+00:00</td><td>notify hot evt_2008</td><td>ok</td><td>told Casey Nguyen</td></tr><tr><td>2026-12-06T16:32:53+00:00</td><td>notify hot evt_2007</td><td>ok</td><td>told Riley Park</td></tr><tr><td>2026-12-06T16:32:53+00:00</td><td>run_summary</td><td>ok</td><td>new=6 already_processed=0 failed=2</td></tr><tr><td>2026-12-06T16:32:53+00:00</td><td>event:evt_2006</td><td>failed</td><td>evt_2006 has no company domain; skipped</td></tr><tr><td>2026-12-06T16:32:53+00:00</td><td>event:evt_2005</td><td>failed</td><td>no Clay enrichment for domain not-in-clay-export.example (evt_2005); skipped, not guessed</td></tr></tbody></table>
 </body></html>
