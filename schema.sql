@@ -78,3 +78,27 @@ WHEN OLD.status = 'sent' AND NEW.status NOT IN ('sent', 'approved')
 BEGIN
   SELECT RAISE(ABORT, 'a sent draft cannot change status');
 END;
+
+-- Partner deal registration. A consulting partner registers a deal for a company; the rules
+-- (first registration wins, 90-day expiry, direct-lead check) are applied in lead_router/partners.py.
+CREATE TABLE IF NOT EXISTS partner_registrations (
+  id               INTEGER PRIMARY KEY,
+  registration_id  TEXT NOT NULL UNIQUE,         -- re-running a registration never creates a second one
+  partner_id       TEXT NOT NULL,
+  partner_name     TEXT NOT NULL,
+  domain           TEXT NOT NULL REFERENCES accounts(domain),
+  registered_at    TEXT NOT NULL,                -- UTC, YYYY-MM-DDTHH:MM:SSZ (compares as text)
+  expires_at       TEXT NOT NULL,
+  status           TEXT NOT NULL CHECK (status IN ('registered', 'conflict', 'already_in_pipeline')),
+  conflict_with    TEXT,                         -- the registration or lead event it collided with
+  created_at       TEXT NOT NULL
+);
+
+-- Which leads a partner gets credit for: any lead for a company while that partner's
+-- registration was in force, including the lead the registration itself created.
+CREATE VIEW IF NOT EXISTS lead_partner_credit AS
+SELECT l.id AS lead_id, l.event_id, r.registration_id, r.partner_id, r.partner_name
+FROM leads l
+JOIN partner_registrations r
+  ON r.domain = l.domain AND r.status = 'registered'
+ AND l.requested_at >= r.registered_at AND l.requested_at < r.expires_at;

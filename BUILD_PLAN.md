@@ -36,6 +36,14 @@
 - [x] Static dashboard page (GitHub Pages), no emails or secrets
 - [x] README with a diagram, the rules and where each is enforced, known gaps, and what broke
 
+## Session 5 (~2h): partner deal registration
+- [x] Partner registrations as a second event feed (`data/partner_events/`), partners in `data/partners.yaml`
+- [x] Rules in code: first registration wins for 90 days, second claim becomes a conflict, a recent direct request means already in pipeline, accepted deals are scored and routed like any lead
+- [x] Direct requests during a registration are credited to the partner (SQL view); partner-registered leads get no cold-email draft
+- [x] Slack message to the partner manager, once per registration or credited lead
+- [x] SQL: partner pipeline and registrations, added to the dashboard
+- [x] Tests: first wins, exact 90-day expiry, conflict, already in pipeline, credit, idempotency, bad registrations, no draft, one Slack message each
+
 ## Known gaps
 - Clay's free plan can't be called from code, so enrichment is a CSV export. On a paid plan, Clay's CRM sync or HTTP API would replace that step.
 - More gaps are listed in the README.

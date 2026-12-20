@@ -19,14 +19,15 @@ def _utc_now():
 
 
 def load_events(events_dir):
-    """Returns (events, bad_files). Events are sorted by requested_at so round-robin order is stable."""
+    """Returns (events, bad_files). Events are sorted by time so round-robin order is stable."""
     events, bad = [], []
     for path in sorted(Path(events_dir).glob("*.json")):
         try:
             events.append(json.loads(path.read_text(encoding="utf-8")))
         except (OSError, json.JSONDecodeError) as exc:
             bad.append((path.name, f"unreadable event file: {exc}"))
-    events.sort(key=lambda e: str(e.get("requested_at", "")))
+    # Partner registrations carry registered_at instead of requested_at; both sort on one timeline.
+    events.sort(key=lambda e: str(e.get("requested_at") or e.get("registered_at") or ""))
     return events, bad
 
 

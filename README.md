@@ -31,11 +31,39 @@ flowchart LR
 4. Leads are upserted into a Salesforce Developer org, keyed on the event id.
 5. **Pipeline report** runs the SQL in `queries/`, and every button rebuilds the dashboard.
 
+## Partner deal registration
+
+A lot of B2B pipeline comes through consulting partners and systems integrators, and the hard part is credit: who brought the deal, and what happens when two partners claim the same company. `python -m lead_router partners` (the **Partner registrations** step of Process leads) applies fixed rules in code:
+
+```mermaid
+flowchart LR
+    R[Partner registers<br/>a company] --> V{Partner in<br/>the program?}
+    V -- no --> X[Logged + alerted<br/>not guessed]
+    V -- yes --> H{Another registration<br/>still in force?}
+    H -- yes --> C[Conflict<br/>partner manager decides]
+    H -- no --> D{Direct request in<br/>the last 90 days?}
+    D -- yes --> P[Already in pipeline<br/>no credit]
+    D -- no --> A[Accepted for 90 days<br/>scored + routed like any lead]
+    A --> Q[Later direct requests<br/>credited to the partner]
+```
+
+| Rule | Where it's enforced |
+|---|---|
+| First registration wins, for 90 days | `partners.register()` checks for a registration in force at that moment; `data/partners.yaml` sets the window |
+| A second claim is never silently dropped | Saved as `conflict` with the registration it collided with, and the partner manager gets a Slack message |
+| A company already talking to us gets no partner credit | A direct demo request in the last 90 days makes the registration `already_in_pipeline` |
+| Direct requests during a registration are credited to the partner | The `lead_partner_credit` view in `schema.sql` |
+| The partner owns first contact | Partner-registered leads get no Claude cold-email draft (`draft.leads_needing_drafts`) |
+| Running the same registration twice changes nothing | `partner_registrations.registration_id` is UNIQUE |
+
+The sample feed (`data/partner_events/`) covers each case: an expired registration that frees a company for a new partner, a conflict, a deal already in pipeline, a direct request credited to a partner, and a partner who isn't in the program. The dashboard adds partner pipeline and registration tables. The partners are fictional.
+
 ## Run it
 
 ```
 pip install -r requirements.txt
 python -m lead_router process                 # score, route, draft, notify
+python -m lead_router partners                # partner deal registrations
 python -m lead_router approve 1 --by "Your Name" --send
 python -m lead_router reject 2 --by "Your Name" --reason "too generic"
 python -m lead_router report
@@ -68,6 +96,7 @@ In GitHub, the same commands are buttons under **Actions**: Process leads, Appro
 - **A repeat Salesforce upsert came back as an error.** The docs led me to expect 204 for an update, but the live org answered 200. The code now treats 201 as created and 200 or 204 as updated.
 - **My idempotency test proved nothing at first.** The second sync skipped leads already marked as synced, so it never hit Salesforce. I reset the local sync marks and ran it again: 6 updated, 0 created, still 6 leads.
 - **Custom fields not found.** Two fields had been created as `Event__c` and `Lead__c`, not the names the code writes. `--check` caught it before any lead was sent. I renamed them to `Event_Id__c` and `Lead_Score__c` and made the score field visible.
+- **Partner registrations jumped the queue.** Events were sorted by `requested_at`, which registrations don't have, so every registration ran before earlier demo requests and a deal already in pipeline was accepted. A test caught it; events now sort on one timeline.
 - **Clay returned the wrong website for one company** (figma.bot for figma.com). Now a mismatch sets `needs_review` instead of silently trusting either domain.
 
 ## Known gaps
@@ -77,6 +106,8 @@ In GitHub, the same commands are buttons under **Actions**: Process leads, Appro
 - The reps are fictional, so the routed rep goes in a custom field (`Routed_Rep__c`) instead of the Lead's real Owner.
 - A rejected draft isn't redrafted automatically. A rep would write their own or a new run would need a "redraft" button, still capped at 2 calls per lead.
 - The sample events are dated Nov 30, 2026, so speed-to-lead counts from then to whenever Process leads ran. With live webhooks it would be seconds.
+- Partner registrations come from a JSON feed. A real program would take them from a partner portal or a PRM tool, and a partner manager would resolve conflicts with a button instead of by hand.
+- Event times are compared as UTC text, so every feed has to send `...Z` timestamps. Registrations are normalized in code; demo requests are assumed to already be in that format.
 - Approve and Reject are GitHub buttons. A real team would use Slack buttons, which need a hosted endpoint.
 
 See [BUILD_PLAN.md](BUILD_PLAN.md) for how it was built, and [docs/SALESFORCE_SETUP.md](docs/SALESFORCE_SETUP.md) for the Salesforce setup.

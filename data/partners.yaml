@@ -1,0 +1,8 @@
+# Consulting partners who register deals for Juniper Labs (all fictional).
+# manager: the partner manager who gets the Slack alerts for that partner.
+registration_days: 90      # a registration protects the deal for this long
+direct_lookback_days: 90   # a direct lead this recent means the deal is already in pipeline
+partners:
+  northbeam: {name: Northbeam Consulting, manager: Dana Ortiz}
+  keystone:  {name: Keystone Systems Group, manager: Dana Ortiz}
+  halden:    {name: Halden Partners, manager: Priya Shah}

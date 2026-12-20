@@ -1,6 +1,7 @@
 """Command line.
 
 python -m lead_router process   score and route new events, draft first-touch emails, notify, alert failures
+python -m lead_router partners  apply partner deal-registration rules, route accepted deals, tell the partner manager
 python -m lead_router approve ID --by NAME [--send]
 python -m lead_router reject ID --by NAME --reason TEXT
 python -m lead_router send ID
@@ -14,7 +15,7 @@ import argparse
 import json
 import sys
 
-from . import approvals, slack
+from . import approvals, partners, slack
 from .alerts import alert_new_failures
 from .db import DEFAULT_DB, connect, load_accounts
 from .draft import _fail_once, draft_all
@@ -54,6 +55,21 @@ def cmd_process(conn, args):
     alerted = alert_new_failures(conn)
     print(f"failures alerted={alerted}")
     # The planted bad events are expected failures; they are logged and alerted, so exit 0.
+    unalerted = conn.execute("SELECT COUNT(*) FROM runs_log WHERE status='failed' AND alerted=0").fetchone()[0]
+    return 1 if unalerted else 0
+
+
+def cmd_partners(conn, args):
+    load_accounts(conn)
+    result = partners.run(conn, args.events)
+    for line in result["lines"]:
+        print(line)
+    print(f"new={result['new']} already_processed={result['already_processed']} failed={result['failed']}")
+    notify_hot_leads(conn)
+    print(f"partner messages posted={partners.notify_partner_updates(conn)}")
+    drafts = draft_all(conn)  # direct requests in the partner feed still get a first-touch draft
+    print(f"drafted={drafts['drafted']} draft_failed={drafts['failed']}")
+    print(f"failures alerted={alert_new_failures(conn)}")
     unalerted = conn.execute("SELECT COUNT(*) FROM runs_log WHERE status='failed' AND alerted=0").fetchone()[0]
     return 1 if unalerted else 0
 
@@ -105,6 +121,8 @@ def build_parser():
 
     p = add("process", cmd_process, "score, route, draft, notify")
     p.add_argument("--events", default=None, help="folder of event JSON files")
+    p = add("partners", cmd_partners, "apply partner deal-registration rules")
+    p.add_argument("--events", default=None, help="folder of partner event JSON files")
     p = add("approve", cmd_approve, "approve a pending draft")
     p.add_argument("id", type=int)
     p.add_argument("--by", required=True)

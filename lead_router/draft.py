@@ -103,6 +103,8 @@ def leads_needing_drafts(conn):
         f"""SELECT l.* FROM leads l
             WHERE l.band IN ({",".join("?" * len(DRAFT_BANDS))}) AND l.owner IS NOT NULL
               AND NOT EXISTS (SELECT 1 FROM approvals a WHERE a.lead_id = l.id)
+              -- a partner-registered deal: the partner owns first contact, so no cold email
+              AND l.event_id NOT IN (SELECT registration_id FROM partner_registrations)
             ORDER BY l.requested_at, l.id""",
         DRAFT_BANDS,
     ).fetchall()

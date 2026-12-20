@@ -15,6 +15,8 @@ REPORTS = [
     ("Speed-to-lead (request to routed, minutes)", "speed_to_lead.sql"),
     ("Nurture rate", "nurture_rate.sql"),
     ("First-touch drafts", "approvals_by_status.sql"),
+    ("Partner pipeline", "partner_pipeline.sql"),
+    ("Partner deal registrations", "partner_registrations.sql"),
 ]
 
 
@@ -95,7 +97,8 @@ th{{background:#f5f7fa}} pre{{white-space:pre-wrap;background:#f5f7fa;padding:10
 <h1>Lead Router</h1>
 <p class="sub">Juniper Labs (fictional) inbound demo requests: scored, routed and drafted. Updated {html.escape(now)}.
 Scores, routing and every number here are computed in code and SQL; Claude only writes the draft emails,
-and nothing is sent until a rep approves it. Sample events are dated Nov 30, 2026, so speed-to-lead counts
+and nothing is sent until a rep approves it. Partner deal registrations follow fixed rules in code:
+first registration wins for 90 days, conflicts go to the partner manager, and direct requests already in pipeline get no partner credit. Sample events are dated Nov 30, 2026, so speed-to-lead counts
 from then to when the Process leads button ran.</p>
 {''.join(sections)}
 </body></html>

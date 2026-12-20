@@ -1,0 +1,1 @@
+{"event": "demo.requested", "id": "evt_2101", "requested_at": "2026-12-04T17:20:00Z", "requester": {"role": "VP Sales", "email": "requester9@example.com"}, "company": {"domain": "vercel.com"}, "message": "Saw your routing demo and want to talk."}

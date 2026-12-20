@@ -36,6 +36,14 @@ jobs:
           LEADROUTER_SLACK_WEBHOOK: ${{ secrets.LEADROUTER_SLACK_WEBHOOK }}
         run: python -m lead_router process --db "$DB"
 
+      # Partner deal registrations: first registration wins, conflicts go to the partner manager.
+      # reg_3006 (a partner not in the program) is a planted failure: logged and alerted once.
+      - name: Partner registrations
+        env:
+          LEADROUTER_API_KEY: ${{ secrets.LEADROUTER_API_KEY }}
+          LEADROUTER_SLACK_WEBHOOK: ${{ secrets.LEADROUTER_SLACK_WEBHOOK }}
+        run: python -m lead_router partners --db "$DB"
+
       # Upsert by external ID, so a rerun never creates a duplicate. Without the secrets this is a dry run.
       - name: Sync to Salesforce
         env:
