@@ -56,6 +56,8 @@ flowchart LR
 | The partner owns first contact | Partner-registered leads get no Claude cold-email draft (`draft.leads_needing_drafts`) |
 | Running the same registration twice changes nothing | `partner_registrations.registration_id` is UNIQUE |
 
+**36-second demo:** [docs/partner_demo.mp4](docs/partner_demo.mp4)
+
 The sample feed (`data/partner_events/`) covers each case: an expired registration that frees a company for a new partner, a conflict, a deal already in pipeline, a direct request credited to a partner, and a partner who isn't in the program. The dashboard adds partner pipeline and registration tables. The partners are fictional.
 
 ## Run it
